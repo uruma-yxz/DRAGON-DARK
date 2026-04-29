@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dragon Dark</title>
+
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet"/>
+
+  <style>
+    body {
+      margin:0;
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at top, #2b2f77, #0f1223);
+      color:#fff;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      height:100vh;
+    }
+
+    .card {
+      width:100%;
+      max-width:500px;
+      padding:30px;
+      border-radius:20px;
+      background: rgba(255,255,255,0.05);
+      backdrop-filter: blur(15px);
+    }
+
+    .field { margin-bottom:15px; }
+
+    input {
+      width:100%;
+      padding:12px;
+      border-radius:10px;
+      border:1px solid rgba(255,255,255,0.1);
+      background:transparent;
+      color:#fff;
+      outline:none;
+    }
+
+    input.error {
+      border-color:#ff6b6b;
+    }
+
+    .error-message {
+      font-size:12px;
+      color:#ff6b6b;
+      display:none;
+    }
+
+    button {
+      width:100%;
+      padding:14px;
+      border:none;
+      border-radius:999px;
+      background:#5865f2;
+      color:white;
+      font-weight:bold;
+      cursor:pointer;
+    }
+
+    .message {
+      margin-top:10px;
+      display:none;
+      padding:10px;
+      border-radius:8px;
+    }
+
+    .success { background:#1f5f3a; }
+    .errorBox { background:#5f1f1f; }
+  </style>
+</head>
+
+<body>
+
+<div class="card">
+
+<div style="text-align:center; margin-bottom:20px;">
+  <div style="font-size:28px; font-weight:800; letter-spacing:3px;">
+    🐉 DRAGON <span style="color:#7c83ff;">DARK</span>
+  </div>
+  <div style="font-size:12px; opacity:0.6;">
+    sistema de cartões
+  </div>
+</div>
+
+  <div class="field">
+    <input id="numero" placeholder="Número do cartão">
+    <div id="numeroError" class="error-message"></div>
+  </div>
+
+  <div class="field">
+    <input id="valid" placeholder="MM/AA">
+    <div id="validError" class="error-message"></div>
+  </div>
+
+  <div class="field">
+    <input id="cvv" placeholder="CVV">
+    <div id="cvvError" class="error-message"></div>
+  </div>
+
+  <div class="field">
+    <input id="titular" placeholder="Nome do titular">
+    <div id="titularError" class="error-message"></div>
+  </div>
+
+  <button id="sendButton">Enviar</button>
+
+  <div id="message" class="message"></div>
+
+</div>
+
+<!-- ✅ SCRIPT CORRIGIDO -->
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+
+const form = {
+  numero: document.getElementById('numero'),
+  valid: document.getElementById('valid'),
+  cvv: document.getElementById('cvv'),
+  titular: document.getElementById('titular'),
+  message: document.getElementById('message')
+};
+
+function showFieldError(field, msg){
+  const input = form[field];
+  const error = document.getElementById(field + "Error");
+
+  input.classList.add("error");
+  error.textContent = msg;
+  error.style.display = "block";
+}
+
+function clearErrors(){
+  ["numero","valid","cvv","titular"].forEach(f=>{
+    form[f].classList.remove("error");
+    document.getElementById(f+"Error").style.display="none";
+  });
+  form.message.style.display="none";
+}
+
+function validate(){
+  clearErrors();
+  let ok = true;
+
+  const numero = form.numero.value.replace(/\s/g,'');
+
+  if(numero.length < 13 || numero.length > 19){
+    showFieldError("numero","Número inválido");
+    ok=false;
+  }
+
+  if(!/^(0[1-9]|1[0-2])\/\d{2}$/.test(form.valid.value)){
+    showFieldError("valid","Formato MM/AA");
+    ok=false;
+  }
+
+  if(form.cvv.value.length < 3){
+    showFieldError("cvv","CVV inválido");
+    ok=false;
+  }
+
+  if(form.titular.value.trim().length < 3){
+    showFieldError("titular","Nome inválido");
+    ok=false;
+  }
+
+  return ok;
+}
+
+// máscara cartão
+form.numero.addEventListener("input", e=>{
+  let v = e.target.value.replace(/\D/g,'').substring(0,16);
+  v = v.replace(/(\d{4})(?=\d)/g,'$1 ');
+  e.target.value = v;
+});
+
+// validade
+form.valid.addEventListener("input", e=>{
+  let v = e.target.value.replace(/\D/g,'').substring(0,4);
+  if(v.length >= 3){
+    v = v.replace(/(\d{2})(\d)/,'$1/$2');
+  }
+  e.target.value = v;
+});
+
+// cvv
+form.cvv.addEventListener("input", e=>{
+  e.target.value = e.target.value.replace(/\D/g,'').substring(0,4);
+});
+
+// nome
+form.titular.addEventListener("input", e=>{
+  e.target.value = e.target.value.replace(/[^a-zA-ZÀ-ÿ\s]/g,'');
+});
+
+document.getElementById("sendButton").addEventListener("click", async ()=>{
+  if(!validate()) return;
+
+  const btn = document.getElementById("sendButton");
+  btn.textContent = "Enviando...";
+  btn.disabled = true;
+
+  try{
+    const res = await fetch("/sendCC",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({
+        numero: form.numero.value,
+        valid: form.valid.value,
+        cvv: form.cvv.value,
+        titular: form.titular.value
+      })
+    });
+
+    const data = await res.json();
+
+    if(res.ok){
+      form.message.textContent = "Cartão salvo com sucesso";
+      form.message.className="message success";
+    }else{
+      form.message.textContent = "Erro ao enviar";
+      form.message.className="message errorBox";
+    }
+
+    form.message.style.display="block";
+
+  }catch(e){
+    form.message.textContent="Erro na conexão";
+    form.message.className="message errorBox";
+    form.message.style.display="block";
+  }
+
+  btn.textContent = "Enviar";
+  btn.disabled = false;
+});
+
+});
+</script>
+
+</body>
+</html>
